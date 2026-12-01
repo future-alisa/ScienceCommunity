@@ -182,3 +182,16 @@ test('Markdown tables, horizontal rules and strikethrough survive conversion', (
   assert.equal(value[2].children[0].strike, true);
   assert.deepEqual(fromMarkdown(toMarkdown(value)), value);
 });
+
+test('proposal diff separates scattered changes and preserves both document versions', () => {
+  const { diffDocument } = load('util/DocumentDiff.ts');
+  const block = (text) => ({ type: 'paragraph', children: [{ text }] });
+  const before = ['start', 'old formula', 'same section', 'old table', 'end'].map(block);
+  const after = ['start', 'fixed formula', 'same section', 'fixed table', 'end'].map(block);
+  const groups = diffDocument(before, after);
+  assert.equal(groups.map(({ kind }) => kind).join(','), 'unchanged,removed,added,unchanged,removed,added,unchanged');
+  assert.equal(JSON.stringify(groups.filter(({kind}) => kind !== 'added').flatMap(({blocks}) => blocks)), JSON.stringify(before));
+  assert.equal(JSON.stringify(groups.filter(({kind}) => kind !== 'removed').flatMap(({blocks}) => blocks)), JSON.stringify(after));
+  assert.equal(diffDocument(before, before)[0].kind, 'unchanged');
+  assert.equal(diffDocument(before, [...before, block('new')]).at(-1).kind, 'added');
+});
