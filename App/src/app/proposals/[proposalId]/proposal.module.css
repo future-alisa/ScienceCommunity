@@ -12,3 +12,11 @@
 .page .preview { width: 100%; max-width: none; margin: 0; }
 
 .viewSwitcher { scroll-margin-top: 96px; }
+
+.splitScroll { min-width: 0; overflow-x: auto; }
+.splitDiff { min-width: 36rem; display: grid; gap: 8px; }
+.splitRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.splitRow > h2, .splitRow > section { min-width: 0; padding: 12px 16px; }
+.splitRow > h2 { color: var(--muted); }
+.splitRow > section { border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.emptySide { color: var(--muted); background: var(--surface); }
