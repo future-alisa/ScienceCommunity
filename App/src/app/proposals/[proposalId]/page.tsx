@@ -7,7 +7,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Descendant } from "slate";
 import { DocumentWorkspace } from "@/components/document-editor/workspace";
 import DocumentReader from "@/components/document-reader";
-import { diffDocument } from "@/util/DocumentDiff";
+import { diffDocument, splitDocumentDiff } from "@/util/DocumentDiff";
 import { MyEditor } from "@/components/richtext-editor";
 import { UserContext } from "@/context/UserContext";
 import DocumentProposalService, { ProposalDetail, proposalLabels } from "@/services/DocumentProposalService";
@@ -26,9 +26,12 @@ export default function Page() {
   const [sourceError, setSourceError] = useState("");
   const [busy, setBusy] = useState(false);
   const reviewViews = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<"unified" | "split">("unified");
   const [expanded, setExpanded] = useState<number[]>([]);
   const [view, setView] = useState<"changes" | "preview">("changes");
   const groups = useMemo(() => detail && !detail.canEdit ? diffDocument(base, value) : [], [base, detail, value]);
+
+  const splitRows = useMemo(() => layout === "split" ? splitDocumentDiff(groups) : [], [groups, layout]);
 
   useEffect(() => {
     let active = true;
@@ -81,6 +84,17 @@ export default function Page() {
   const added = groups.reduce((count, group) => count + (group.kind === "added" ? group.blocks.length : 0), 0);
   const removed = groups.reduce((count, group) => count + (group.kind === "removed" ? group.blocks.length : 0), 0);
   const originalUrl = `/community/${row.communityId}/document/${row.documentId}`;
+  function renderContext(blocks: Descendant[], index: number) {
+    return <details key={index} className={styles.context} open={expanded.includes(index)} onToggle={(event) => {
+      const open = event.currentTarget.open;
+      setExpanded((current) => current.includes(index) === open ? current
+        : open ? [...current, index] : current.filter((item) => item !== index));
+    }}>
+      <summary>展开 {blocks.length} 个未修改的内容块</summary>
+      {expanded.includes(index) && <MyEditor initialValue={blocks} readOnly />}
+    </details>;
+  }
+
   return <section className={styles.page}>
     <Space wrap><Link href={originalUrl}>返回原文</Link><Link href={`${originalUrl}/proposals`}>全部提案</Link></Space>
     <h1>{row.documentName} · 修改提案</h1>
@@ -105,24 +119,35 @@ export default function Page() {
       <div ref={reviewViews} className={styles.viewSwitcher}><Space wrap>
         <Segmented<"changes" | "preview"> aria-label="提案审阅视图" value={view} onChange={setView}
           options={[{ label: "查看改动", value: "changes" }, { label: row.status === "merged" ? "已合并版本" : "预览合并结果", value: "preview" }]} />
-        {view === "changes" && <span className={styles.muted}>新增 {added} 块，删除 {removed} 块</span>}
+        {view === "changes" && <>
+          <Segmented<"unified" | "split"> aria-label="差异排列方式" value={layout}
+            onChange={(next) => { setExpanded([]); setLayout(next); }}
+            options={[{ label: "统一视图", value: "unified" }, { label: "左右对照", value: "split" }]} />
+          <span className={styles.muted}>新增 {added} 块，删除 {removed} 块</span>
+        </>}
       </Space></div>
       {view === "changes" ? <section className={styles.diff} aria-label="正文差异">
         {added + removed === 0 && <p>正文没有差异。</p>}
-        {groups.map((group, index) => group.kind === "unchanged" ? (
-          <details key={index} className={styles.context} open={expanded.includes(index)} onToggle={(event) => {
-            const open = event.currentTarget.open;
-            setExpanded((current) => open ? [...current.filter((item) => item !== index), index] : current.filter((item) => item !== index));
-          }}>
-            <summary>展开 {group.blocks.length} 个未修改的内容块</summary>
-            {expanded.includes(index) && <MyEditor initialValue={group.blocks} readOnly />}
-          </details>
-        ) : (
-          <section key={index} className={styles[group.kind]}>
+        {layout === "unified" ? groups.map((group, index) => group.kind === "unchanged"
+          ? renderContext(group.blocks, index)
+          : <section key={index} className={styles[group.kind]}>
             <h2>{group.kind === "added" ? "＋ 新增内容" : "− 删除内容"}</h2>
             <MyEditor initialValue={group.blocks} readOnly />
-          </section>
-        ))}
+          </section>) : <div className={styles.splitScroll} role="region" aria-label="左右差异对照" tabIndex={0}>
+          <div className={styles.splitDiff}>
+            <div className={styles.splitRow}><h2>修改前</h2><h2>修改后</h2></div>
+            {splitRows.map((row, index) => row.kind === "unchanged" ? renderContext(row.blocks, index) : (
+              <div key={index} className={styles.splitRow}>
+                <section className={row.before.length ? styles.removed : styles.emptySide} aria-label="删除内容">
+                  {row.before.length ? <MyEditor initialValue={row.before} readOnly /> : <span>—</span>}
+                </section>
+                <section className={row.after.length ? styles.added : styles.emptySide} aria-label="新增内容">
+                  {row.after.length ? <MyEditor initialValue={row.after} readOnly /> : <span>—</span>}
+                </section>
+              </div>
+            ))}
+          </div>
+        </div>}
       </section> : <article className={styles.preview} aria-label="合并后正文预览">
         <h2>{row.documentName}</h2>
         <DocumentReader value={value} wide />

@@ -195,3 +195,16 @@ test('proposal diff separates scattered changes and preserves both document vers
   assert.equal(diffDocument(before, before)[0].kind, 'unchanged');
   assert.equal(diffDocument(before, [...before, block('new')]).at(-1).kind, 'added');
 });
+
+test('split proposal diff aligns replacements and keeps insertion and deletion sides empty', () => {
+  const { diffDocument, splitDocumentDiff } = load('util/DocumentDiff.ts');
+  const blocks = (...texts) => texts.map(text => ({ type: 'paragraph', children: [{ text }] }));
+  const rows = splitDocumentDiff(diffDocument(blocks('old', 'anchor', 'delete', 'end'), blocks('new', 'anchor', 'end', 'insert')));
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
+    { kind: 'change', before: blocks('old'), after: blocks('new') },
+    { kind: 'unchanged', blocks: blocks('anchor') },
+    { kind: 'change', before: blocks('delete'), after: [] },
+    { kind: 'unchanged', blocks: blocks('end') },
+    { kind: 'change', before: [], after: blocks('insert') },
+  ]);
+});

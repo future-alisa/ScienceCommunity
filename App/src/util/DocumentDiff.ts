@@ -57,3 +57,25 @@ export function diffDocument(before: Descendant[], after: Descendant[]): BlockGr
   append("unchanged", before.slice(oldEnd));
   return groups;
 }
+
+type SplitRow =
+  | { kind: "unchanged"; blocks: Descendant[] }
+  | { kind: "change"; before: Descendant[]; after: Descendant[] };
+
+export function splitDocumentDiff(groups: ReturnType<typeof diffDocument>): SplitRow[] {
+  const rows: SplitRow[] = [];
+  for (const group of groups) {
+    if (group.kind === "unchanged") {
+      rows.push({ kind: "unchanged", blocks: group.blocks });
+      continue;
+    }
+    let row = rows.at(-1);
+    if (row?.kind !== "change") {
+      row = { kind: "change", before: [], after: [] };
+      rows.push(row);
+    }
+    const side = group.kind === "removed" ? row.before : row.after;
+    for (const block of group.blocks) side.push(block);
+  }
+  return rows;
+}
