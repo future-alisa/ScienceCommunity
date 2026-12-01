@@ -44,7 +44,7 @@ public class DocumentProposalService {
         String viewer = access.optionalUserId();
         String license = proposals.license(id);
         return new Contribution(license, maintainer(document, viewer),
-            license != null && !viewer.isBlank() && access.membership(document.getDocumentCommunityId()) != null);
+            !viewer.isBlank() && access.membership(document.getDocumentCommunityId()) != null);
     }
 
     public Contribution setLicense(String id, String license) {
@@ -68,7 +68,6 @@ public class DocumentProposalService {
     public String fork(String documentId) {
         var document = lockedDocument(documentId);
         access.requireMember(document.getDocumentCommunityId());
-        requireOpen(documentId);
         String viewer = access.userId();
         String previous = proposals.active(documentId, viewer);
         if (previous != null && Objects.equals(proposals.base(previous), document.getDocumentContent())) return previous;
@@ -88,9 +87,8 @@ public class DocumentProposalService {
         if (!owns && !"merged".equals(row.status()) && !(reviewer && List.of("submitted", "closed").contains(row.status())))
             throw failure(HttpStatus.NOT_FOUND, "修改提案不存在");
         String base = snapshot.baseContent();
-        boolean open = proposals.license(row.documentId()) != null;
         return new Detail(row, base, snapshot.proposedContent(),
-            owns && editable(row) && open && access.membership(row.communityId()) != null,
+            owns && editable(row) && access.membership(row.communityId()) != null,
             reviewer && "submitted".equals(row.status()), !Objects.equals(base, document.getDocumentContent()));
     }
 
@@ -99,7 +97,6 @@ public class DocumentProposalService {
         var row = proposal(id);
         access.requireMember(document.getDocumentCommunityId());
         if (!row.proposerId().equals(access.userId())) throw failure(HttpStatus.FORBIDDEN, "只有提案作者可以修改副本");
-        requireOpen(row.documentId());
         requireRevision(row, change.revision());
         if (!editable(row)) throw failure(HttpStatus.CONFLICT, "只有草稿或退回的提案可以修改");
         String content = DocumentContentCodec.normalize(change.content(), json);
@@ -126,7 +123,6 @@ public class DocumentProposalService {
         String status;
         switch (Objects.toString(decision.action(), "")) {
             case "merge" -> {
-                requireOpen(row.documentId());
                 requireCurrentBase(row, document);
                 document.setDocumentContent(proposals.proposed(id));
                 documentService.upsert(document);
@@ -153,10 +149,6 @@ public class DocumentProposalService {
     private void requireRevision(Summary row, Integer revision) {
         if (revision == null || revision != row.revision())
             throw failure(HttpStatus.CONFLICT, "提案已更新，请刷新后继续");
-    }
-
-    private void requireOpen(String documentId) {
-        if (proposals.license(documentId) == null) throw failure(HttpStatus.FORBIDDEN, "此文档暂未开放贡献");
     }
 
     private boolean editable(Summary row) {

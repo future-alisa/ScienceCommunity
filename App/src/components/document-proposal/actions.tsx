@@ -34,7 +34,7 @@ export default function ProposalActions({ documentId, documentUrl }: { documentI
     try {
       setSettings(await DocumentProposalService.setLicense(documentId, next));
       setEditing(false);
-      message.success(next ? "已开放修改提案" : "已关闭修改提案");
+      message.success(next ? "授权说明已保存" : "授权说明已清除");
     } catch (error) { message.error(error instanceof Error ? error.message : "贡献设置保存失败"); }
     finally { setBusy(false); }
   }
@@ -46,16 +46,16 @@ export default function ProposalActions({ documentId, documentUrl }: { documentI
       {settings.canPropose && <Button onClick={fork} loading={busy}>建议修改</Button>}
       <Link href={`${documentUrl}/proposals`}>修改提案与合并记录</Link>
       {settings.canManage && <Button type="link" onClick={() => { setLicense(settings.license ?? ""); setEditing(true); }}>
-        {settings.license ? "贡献设置" : "开放修改提案"}
+        贡献授权说明
       </Button>}
     </Space>
     <Modal title="文档贡献设置" open={editing} onCancel={() => setEditing(false)}
-      onOk={() => updateLicense(license.trim())} confirmLoading={busy} okText="开放并保存"
+      onOk={() => updateLicense(license.trim())} confirmLoading={busy} okText="保存说明"
       okButtonProps={{ disabled: !license.trim() }} cancelText="取消">
-      <p>确认你有权允许他人修改并重新发布这份资料，再填写授权名称及出处。</p>
+      <p>填写资料的授权名称和出处，供成员及审阅者参考。</p>
       <Input.TextArea aria-label="授权说明" value={license} maxLength={255} showCount
         placeholder="填写授权名称和可查证的出处" onChange={(event) => setLicense(event.target.value)} />
-      {settings.license && <Button danger type="link" disabled={busy} onClick={() => updateLicense("")}>关闭修改提案</Button>}
+      {settings.license && <Button danger type="link" disabled={busy} onClick={() => updateLicense("")}>清除授权说明</Button>}
     </Modal>
   </section>;
 }

@@ -51,14 +51,15 @@ class DocumentProposalServiceTest {
             "contributor", status, revision, "修正公式", "", null, BASE, CHANGE));
     }
 
-    @Test void forksOnlyWithOpenContributionsAndReusesCurrentPrivateCopy() {
+    @Test void memberCanForkWithoutLicenseAndReusesCurrentPrivateCopy() {
         viewer("contributor");
         when(proposals.active("document", "contributor")).thenReturn("change");
         assertEquals("change", service.fork("document"));
         verify(access).requireMember("community");
         verify(proposals, never()).create(any(), any(), any(), any());
         when(proposals.license("document")).thenReturn(null);
-        assertEquals(403, assertThrows(ResponseStatusException.class, () -> service.fork("document")).getStatusCode().value());
+        assertTrue(service.contribution("document").canPropose());
+        assertEquals("change", service.fork("document"));
         verifyNoInteractions(publisher);
     }
 
