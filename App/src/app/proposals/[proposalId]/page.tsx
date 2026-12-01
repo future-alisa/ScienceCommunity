@@ -1,30 +1,18 @@
 "use client";
 
-import { Alert, Button, Input, Popconfirm, Space, Spin, Tag, message } from "antd";
+import { Alert, Button, Input, Popconfirm, Segmented, Space, Spin, Tag, message } from "antd";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Descendant } from "slate";
 import { DocumentWorkspace } from "@/components/document-editor/workspace";
+import DocumentReader from "@/components/document-reader";
+import { diffDocument } from "@/util/DocumentDiff";
 import { MyEditor } from "@/components/richtext-editor";
 import { UserContext } from "@/context/UserContext";
 import DocumentProposalService, { ProposalDetail, proposalLabels } from "@/services/DocumentProposalService";
 import { emptyDocument, parseDocument } from "@/util/DocumentContent";
 import styles from "./proposal.module.css";
-
-function comparisonRange(base: Descendant[], proposed: Descendant[]) {
-  const oldBlocks = base.map((block) => JSON.stringify(block));
-  const newBlocks = proposed.map((block) => JSON.stringify(block));
-  let start = 0;
-  while (start < oldBlocks.length && start < newBlocks.length && oldBlocks[start] === newBlocks[start]) start++;
-  let oldEnd = oldBlocks.length;
-  let newEnd = newBlocks.length;
-  while (oldEnd > start && newEnd > start && oldBlocks[oldEnd - 1] === newBlocks[newEnd - 1]) {
-    oldEnd--;
-    newEnd--;
-  }
-  return { before: base.slice(start, oldEnd), after: proposed.slice(start, newEnd) };
-}
 
 export default function Page() {
   const { proposalId } = useParams<{ proposalId: string }>();
@@ -37,8 +25,10 @@ export default function Page() {
   const [error, setError] = useState("");
   const [sourceError, setSourceError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [fullComparison, setFullComparison] = useState(false);
-  const range = useMemo(() => detail?.canEdit ? undefined : comparisonRange(base, value), [base, detail?.canEdit, value]);
+  const reviewViews = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const [view, setView] = useState<"changes" | "preview">("changes");
+  const groups = useMemo(() => detail && !detail.canEdit ? diffDocument(base, value) : [], [base, detail, value]);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +36,8 @@ export default function Page() {
     setError("");
     setNote("");
     setSourceError("");
-    setFullComparison(false);
+    setView("changes");
+    setExpanded([]);
     DocumentProposalService.detail(proposalId).then((data) => {
       if (!active) return;
       setBase(parseDocument(data.baseContent));
@@ -73,7 +64,7 @@ export default function Page() {
   }
 
   async function review(action: "merge" | "return" | "close") {
-    if (!detail || busy) return;
+    if (!detail || busy || (action === "merge" && (view !== "preview" || detail.outdated))) return;
     setBusy(true);
     try {
       const next = await DocumentProposalService.review(proposalId, { revision: detail.proposal.revision, action, note });
@@ -87,8 +78,8 @@ export default function Page() {
   if (error) return <Alert type="error" showIcon message={error} />;
   if (!detail) return <Spin />;
   const row = detail.proposal;
-  const before = fullComparison ? base : range?.before ?? base;
-  const after = fullComparison ? value : range?.after ?? value;
+  const added = groups.reduce((count, group) => count + (group.kind === "added" ? group.blocks.length : 0), 0);
+  const removed = groups.reduce((count, group) => count + (group.kind === "removed" ? group.blocks.length : 0), 0);
   const originalUrl = `/community/${row.communityId}/document/${row.documentId}`;
   return <section className={styles.page}>
     <Space wrap><Link href={originalUrl}>返回原文</Link><Link href={`${originalUrl}/proposals`}>全部提案</Link></Space>
@@ -111,24 +102,40 @@ export default function Page() {
       </Space>
     </> : <>
       {row.summary && <p>{row.summary}</p>}
-      <Button className={styles.comparisonToggle} onClick={() => setFullComparison((current) => !current)}>
-        {fullComparison ? "查看改动范围" : "对照完整正文"}
-      </Button>
-      <div className={styles.comparison}>
-        <section aria-label="原文版本"><h2>修改前</h2>{before.length
-          ? <MyEditor key={`${proposalId}-base-${fullComparison}`} initialValue={before} readOnly />
-          : <p>此处为新增内容</p>}</section>
-        <section aria-label="提案版本"><h2>修改后</h2>{after.length
-          ? <MyEditor key={`${proposalId}-proposed-${fullComparison}`} initialValue={after} readOnly />
-          : <p>此处内容已删除</p>}</section>
-      </div>
+      <div ref={reviewViews} className={styles.viewSwitcher}><Space wrap>
+        <Segmented<"changes" | "preview"> aria-label="提案审阅视图" value={view} onChange={setView}
+          options={[{ label: "查看改动", value: "changes" }, { label: row.status === "merged" ? "已合并版本" : "预览合并结果", value: "preview" }]} />
+        {view === "changes" && <span className={styles.muted}>新增 {added} 块，删除 {removed} 块</span>}
+      </Space></div>
+      {view === "changes" ? <section className={styles.diff} aria-label="正文差异">
+        {added + removed === 0 && <p>正文没有差异。</p>}
+        {groups.map((group, index) => group.kind === "unchanged" ? (
+          <details key={index} className={styles.context} open={expanded.includes(index)} onToggle={(event) => {
+            const open = event.currentTarget.open;
+            setExpanded((current) => open ? [...current.filter((item) => item !== index), index] : current.filter((item) => item !== index));
+          }}>
+            <summary>展开 {group.blocks.length} 个未修改的内容块</summary>
+            {expanded.includes(index) && <MyEditor initialValue={group.blocks} readOnly />}
+          </details>
+        ) : (
+          <section key={index} className={styles[group.kind]}>
+            <h2>{group.kind === "added" ? "＋ 新增内容" : "− 删除内容"}</h2>
+            <MyEditor initialValue={group.blocks} readOnly />
+          </section>
+        ))}
+      </section> : <article className={styles.preview} aria-label="合并后正文预览">
+        <h2>{row.documentName}</h2>
+        <DocumentReader value={value} wide />
+      </article>}
       {detail.canReview && <>
         <label htmlFor="proposal-review-note">审阅意见</label>
         <Input.TextArea id="proposal-review-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} showCount disabled={busy} />
         <Space wrap>
-          <Popconfirm title="确认将提案正文合并到公开原文？" onConfirm={() => review("merge")} disabled={busy || detail.outdated}>
+          {view === "changes" && <Button type="primary" disabled={busy || detail.outdated}
+            onClick={() => { setView("preview"); reviewViews.current?.scrollIntoView({ block: "start" }); }}>先预览合并结果</Button>}
+          {view === "preview" && <Popconfirm title="确认将整条提案合并到公开原文？" onConfirm={() => review("merge")} disabled={busy || detail.outdated}>
             <Button type="primary" loading={busy} disabled={detail.outdated}>合并修改</Button>
-          </Popconfirm>
+          </Popconfirm>}
           <Button onClick={() => review("return")} disabled={busy || !note.trim()}>退回修改</Button>
           <Popconfirm title="关闭这条修改提案？" onConfirm={() => review("close")} disabled={busy}>
             <Button disabled={busy}>关闭提案</Button>

@@ -185,7 +185,7 @@ spec:
       - name: science-registry
       containers:
       - name: web
-        image: registry.kind.internal:5000/science-web@sha256:dbaa826805331b8c4df3e71f0242a8f764951dffb9a5a8dee5e22164508e1ffc
+        image: registry.kind.internal:5000/science-web@sha256:e8398d91298cc77c629aa265becda9e7942381da861aa61ad1c303f82414f9de
         ports:
         - name: http
           containerPort: 3000
