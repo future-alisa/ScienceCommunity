@@ -126,6 +126,29 @@ class UserServiceAuthenticationInterceptorTest {
         assertEquals("user-123", UserContext.get().getUserId());
     }
 
+    @Test void proposalWritesRequireAValidUserWithoutRequiringPlatformTenantMembership() throws Exception {
+        interceptor = new UserServiceAuthenticationInterceptor("http://127.0.0.1:" + server.getAddress().getPort() + "/gateway", "science");
+        memberships = "[]";
+        membershipStatus = 503;
+        var controller = new com.alisa.controller.DocumentProposalController(null);
+        var handler = new org.springframework.web.method.HandlerMethod(controller,
+            controller.getClass().getMethod("fork", String.class));
+        var write = new MockHttpServletRequest("POST", "/document-proposal/document/doc");
+
+        var anonymous = new MockHttpServletResponse();
+        assertFalse(interceptor.preHandle(write, anonymous, handler));
+        assertEquals(401, anonymous.getStatus());
+
+        write.addHeader("Authorization", token(Instant.now().getEpochSecond() + 300));
+        assertTrue(interceptor.preHandle(write, new MockHttpServletResponse(), handler));
+        assertEquals("user-123", UserContext.get().getUserId());
+
+        upstreamStatus = 401;
+        var invalid = new MockHttpServletResponse();
+        assertFalse(interceptor.preHandle(write, invalid, handler));
+        assertEquals(401, invalid.getStatus());
+    }
+
     @Test void upstreamFailureIsNotReportedAsExpiredLogin() throws Exception {
         upstreamStatus = 500;
         var request = new MockHttpServletRequest(); request.addHeader("Authorization", token(Instant.now().getEpochSecond() + 300));

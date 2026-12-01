@@ -43,7 +43,7 @@ spec:
       - name: science-registry
       containers:
       - name: community
-        image: registry.kind.internal:5000/science-community@sha256:036c285b5505444fe52f7838bdcd24b99fa16b937c5ce0d56d0d92c054111198
+        image: registry.kind.internal:5000/science-community@sha256:54f1c290a001bc9e07b792bca0b277a1bbb8a652bfc1ca05d859f2860cf5bbe5
         ports:
         - name: http
           containerPort: 9091

@@ -1,9 +1,11 @@
 package com.alisa.interceptors;
 
+import com.alisa.controller.DocumentProposalController;
 import com.alisa.model.UserContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -47,9 +49,13 @@ public class UserServiceAuthenticationInterceptor implements HandlerInterceptor 
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         UserContext.remove();
         String authorization = request.getHeader("Authorization");
-        boolean checkMembership = !writeTenantId.isEmpty() && requiresWriteMembership(request);
+        boolean write = requiresWriteMembership(request);
+        // Proposal handlers check community membership and document permissions in the service.
+        boolean proposalWrite = write && handler instanceof HandlerMethod method
+            && method.getBeanType() == DocumentProposalController.class;
+        boolean checkMembership = write && !proposalWrite && !writeTenantId.isEmpty();
         if (authorization == null || authorization.isBlank()) {
-            return !checkMembership || failure(response, 401, "请登录后再修改社区内容");
+            return !(checkMembership || proposalWrite) || failure(response, 401, "请登录后再修改社区内容");
         }
         if (!authorization.startsWith("Bearer ") || authorization.length() > 16384)
             return failure(response, 401, "登录凭据无效，请重新登录");
