@@ -3,6 +3,7 @@ package com.alisa.service.serviceImpl;
 import com.alisa.mapper.TagCommunityMapper;
 import com.alisa.model.TagCommunity;
 import com.alisa.service.TagCommunityService;
+import com.alisa.service.CommunityAccessService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -14,14 +15,17 @@ public class TagCommunityServiceImpl implements TagCommunityService {
     @Autowired
     private TagCommunityMapper tagcommunityMapper;
 
+    @Autowired private CommunityAccessService access;
+
     @Override
     public List<TagCommunity> getAll() {
-        return tagcommunityMapper.selectByExample(null);
+        return tagcommunityMapper.selectByExample(null).stream().filter(row -> access.canRead(row.getCommunityId())).toList();
     }
 
     @Override
     public TagCommunity getById(String id) {
-        return tagcommunityMapper.selectByPrimaryKey(id);
+        var row = tagcommunityMapper.selectByPrimaryKey(id);
+        return row != null && access.canRead(row.getCommunityId()) ? row : null;
     }
 
     @Override

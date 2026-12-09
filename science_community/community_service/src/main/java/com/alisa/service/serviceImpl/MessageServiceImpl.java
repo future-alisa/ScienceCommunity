@@ -3,6 +3,7 @@ package com.alisa.service.serviceImpl;
 import com.alisa.mapper.MessageMapper;
 import com.alisa.model.Message;
 import com.alisa.service.MessageService;
+import com.alisa.service.CommunityAccessService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -14,14 +15,17 @@ public class MessageServiceImpl implements MessageService {
     @Autowired
     private MessageMapper messageMapper;
 
+    @Autowired private CommunityAccessService access;
+
     @Override
     public List<Message> getAll() {
-        return messageMapper.selectByExample(null);
+        return messageMapper.selectByExample(null).stream().filter(row -> access.canReadChannel(row.getMessageChannelId())).toList();
     }
 
     @Override
     public Message getById(String id) {
-        return messageMapper.selectByPrimaryKey(id);
+        var row = messageMapper.selectByPrimaryKey(id);
+        return row != null && access.canReadChannel(row.getMessageChannelId()) ? row : null;
     }
 
     @Override

@@ -1,3 +1,10 @@
+export type CommunityVisibility = "public" | "private";
+
+export const communityVisibilityOptions = [
+  { value: "public", label: "公开社区" },
+  { value: "private", label: "私有社区" },
+];
+
 export interface Community {
   /**
    * []
@@ -20,6 +27,7 @@ export interface Community {
    */
   communityImageUrl: string;
 
+  visibility?: CommunityVisibility;
   communityTag?: string;
   tags?: string[];
 }

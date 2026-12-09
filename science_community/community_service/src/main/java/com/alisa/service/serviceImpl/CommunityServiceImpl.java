@@ -27,7 +27,7 @@ public class CommunityServiceImpl implements CommunityService {
 
     @Override
     public List<Community> getAll() {
-        return tags.loadCommunities(communityMapper.selectByExample(null));
+        return tags.loadCommunities(communityMapper.selectPublic());
     }
 
     @Override
@@ -38,7 +38,9 @@ public class CommunityServiceImpl implements CommunityService {
     @Override
     public Community getById(String id) {
         var community = communityMapper.selectByPrimaryKey(id);
-        if (community != null) tags.loadCommunities(List.of(community));
+        if (community == null || !access.canRead(community))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "社区不存在或你没有访问权限");
+        tags.loadCommunities(List.of(community));
         return community;
     }
 
@@ -97,9 +99,11 @@ public class CommunityServiceImpl implements CommunityService {
             access.lock(model.getCommunityId());
             access.requireManager(model.getCommunityId());
             int count = communityMapper.updateByPrimaryKey(model);
+            if (model.getVisibility() != null) communityMapper.updateVisibility(model.getCommunityId(), checkedVisibility(model.getVisibility()));
             tags.saveCommunity(model, userId);
             return count;
         }
+        model.setVisibility(model.getVisibility() == null ? "public" : checkedVisibility(model.getVisibility()));
         int count = communityMapper.insert(model);
         var owner = new com.alisa.model.CommunityUser();
         owner.setCommunityUserId(com.alisa.util.UUIDTool.getUUID());
@@ -109,6 +113,18 @@ public class CommunityServiceImpl implements CommunityService {
         members.insert(owner);
         tags.saveCommunity(model, userId);
         return count;
+    }
+
+    @Override
+    public int updateVisibility(String id, String visibility) {
+        access.lock(id);
+        access.requireManager(id);
+        return communityMapper.updateVisibility(id, checkedVisibility(visibility));
+    }
+
+    private String checkedVisibility(String visibility) {
+        if ("public".equals(visibility) || "private".equals(visibility)) return visibility;
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "请选择公开或私有");
     }
 
     @Override

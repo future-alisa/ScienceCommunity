@@ -15,4 +15,5 @@ public class CommunityVo {
     private String communityImageUrl;
 
     private String communityTag;
+    private String visibility;
 }
