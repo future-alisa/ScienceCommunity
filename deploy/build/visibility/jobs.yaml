@@ -9,7 +9,7 @@ binaryData:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: science-web-visibility-34ade122-r3
+  name: science-web-visibility-34ade122-r4
   namespace: science-community
   annotations:
     science-community/source-revision: 34ade122bd8b34b48b4a4480e3737ca801c3e97f
@@ -53,7 +53,7 @@ spec:
         - 'sed -i ''s|https://registry.npmmirror.com/|https://registry.npmjs.org/|g''
           package-lock.json
 
-          npm ci --legacy-peer-deps --no-audit --no-fund --registry=https://registry.npmjs.org
+          npm ci --include=dev --legacy-peer-deps --no-audit --no-fund --registry=https://registry.npmjs.org
           --fetch-retries=1 --fetch-timeout=45000
 
           npm run build -- --no-lint
