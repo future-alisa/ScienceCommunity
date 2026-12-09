@@ -1,9 +1,12 @@
 import Constants from "@/config/Constants";
 import { Channel } from "@/model/Channel";
-import { Community } from "@/model/Community";
+import { Community, CommunityVisibility } from "@/model/Community";
 import { CommunityUserVo } from "@/model/CommunityUser";
 import { api } from "@/services/ApiService";
 const CommunityService = {
+  updateVisibility(id: string, visibility: CommunityVisibility) {
+    return api.put<number>(`/community/${encodeURIComponent(id)}/visibility`, { visibility });
+  },
   updateTags(id: string, tags: string[]) {
     return api.put<number>(`/community/${encodeURIComponent(id)}/tags`, tags);
   },

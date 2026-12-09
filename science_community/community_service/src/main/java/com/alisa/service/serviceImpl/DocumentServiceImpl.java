@@ -38,6 +38,7 @@ public class DocumentServiceImpl implements DocumentService {
         return tags.loadDocuments(documents.selectByExample(filter));
     }
     @Override public List<Document> getAllByComunityId(String communityId, String typeId) {
+        access.requireReadable(communityId);
         var filter = new DocumentFilter();
         var criteria = filter.createCriteria().andDocumentCommunityIdEqualTo(communityId);
         if (typeId != null && !typeId.isBlank()) criteria.andDocumentCategoryIdEqualTo(typeId);
@@ -51,6 +52,7 @@ public class DocumentServiceImpl implements DocumentService {
     }
     @Override public Document getById(String id) {
         var document = find(id);
+        access.requireReadable(document.getDocumentCommunityId());
         tags.loadDocuments(List.of(document));
         return document;
     }

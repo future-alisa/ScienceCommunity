@@ -22,6 +22,10 @@ public interface CommunityMapper {
 
     List<Community> selectByExample(CommunityFilter example);
 
+    List<Community> selectPublic();
+
+    int updateVisibility(@Param("id") String id, @Param("visibility") String visibility);
+
     List<Community> selectByUser(String userId);
 
     Community selectByPrimaryKey(String communityId);

@@ -67,7 +67,7 @@ public class ObjectStorageService {
         String endpoint = setting("S3_ENDPOINT"), bucket = setting("S3_BUCKET"), publicUrl = setting("S3_PUBLIC_URL");
         String keyId = setting("S3_ACCESS_KEY_ID"), secret = setting("S3_SECRET_ACCESS_KEY");
         var suffix = java.util.regex.Pattern.compile("\\.([a-zA-Z0-9]{1,8})$").matcher(name);
-        String key = "attachments/" + (communityCover || communityId == null ? "covers" : communityId) + "/" + UUID.randomUUID().toString().replace("-", "") + "." + (suffix.find() ? suffix.group(1).toLowerCase(java.util.Locale.ROOT) : "bin");
+        String key = "attachments/" + (communityId == null ? "covers" : communityId) + "/" + UUID.randomUUID().toString().replace("-", "") + "." + (suffix.find() ? suffix.group(1).toLowerCase(java.util.Locale.ROOT) : "bin");
         try (var stream = file.getInputStream(); var client = MinioClient.builder().endpoint(endpoint)
             .region(env.getProperty("S3_REGION", "us-east-1")).credentials(keyId, secret).build()) {
             client.setTimeout(15000, 60000, 60000);
@@ -117,18 +117,19 @@ public class ObjectStorageService {
         var unpublished = new java.util.HashSet<String>();
         for (var entry : byScope.entrySet()) {
             String scope = entry.getKey();
-            if (signedIn) {
+            if (signedIn && !scope.equals("covers")) {
                 try {
-                    if (!scope.equals("covers")) access.requireMember(scope);
+                    access.requireMember(scope);
                     continue;
                 } catch (ResponseStatusException error) {
                     if (error.getStatusCode() != HttpStatus.FORBIDDEN) throw error;
                 }
             }
-            unpublished.addAll(entry.getValue());
+            if (scope.equals("covers") || access.canRead(scope)) unpublished.addAll(entry.getValue());
+            else entry.getValue().forEach(keys::remove);
         }
         if (!unpublished.isEmpty()) {
-            removePublishedUrls(byScope.get("covers"), unpublished);
+            removePublishedUrls(unpublished);
             unpublished.forEach(keys::remove);
         }
         if (keys.isEmpty()) throw failure(HttpStatus.FORBIDDEN, "附件尚未公开");
@@ -147,14 +148,14 @@ public class ObjectStorageService {
         } catch (ResponseStatusException ex) { throw ex; }
         catch (Exception ex) { throw failure(HttpStatus.SERVICE_UNAVAILABLE, "无法获取附件访问地址"); }
     }
-    private void removePublishedUrls(Set<String> covers, Set<String> remaining) {
-        if (covers != null) {
-            var communityFilter = new CommunityFilter();
-            communityFilter.createCriteria().andCommunityImageUrlIn(List.copyOf(covers));
-            communities.selectByExample(communityFilter).forEach(community -> remaining.remove(community.getCommunityImageUrl()));
-        }
+    private void removePublishedUrls(Set<String> remaining) {
+        var communityFilter = new CommunityFilter();
+        communityFilter.createCriteria().andCommunityImageUrlIn(List.copyOf(remaining));
+        communities.selectByExample(communityFilter).stream().filter(access::canRead)
+            .forEach(community -> remaining.remove(community.getCommunityImageUrl()));
         if (remaining.isEmpty()) return;
         for (var document : documents.selectAssetCandidates(remaining)) {
+            if (!access.canRead(document.getDocumentCommunityId())) continue;
             remaining.remove(document.getDocumentThumbnailUrl());
             if (!remaining.isEmpty() && document.getDocumentContent() != null) {
                 try {

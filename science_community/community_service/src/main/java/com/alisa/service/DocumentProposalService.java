@@ -62,7 +62,7 @@ public class DocumentProposalService {
     }
 
     public List<Summary> mine() {
-        return proposals.mine(access.userId());
+        return proposals.mine(access.userId()).stream().filter(row -> access.canRead(row.communityId())).toList();
     }
 
     public String fork(String documentId) {
@@ -173,6 +173,7 @@ public class DocumentProposalService {
     private Document document(String id) {
         var document = documents.selectByPrimaryKey(id);
         if (document == null) throw failure(HttpStatus.NOT_FOUND, "文档不存在");
+        access.requireReadable(document.getDocumentCommunityId());
         return document;
     }
 

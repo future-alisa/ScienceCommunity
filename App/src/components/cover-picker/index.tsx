@@ -8,16 +8,20 @@ import styles from "./style.module.css";
 export default function CoverPicker({ value = "", onChange, communityId, kind = "document", disabled = false, onBusyChange }:
   { value?: string; onChange?: (url: string) => void; communityId?: string; kind?: "document" | "community"; disabled?: boolean; onBusyChange?: (busy: boolean) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<{ url: string; source: string }>();
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.source); }, [preview]);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const generation = useRef(0);
   const callback = useRef(onBusyChange); callback.current = onBusyChange;
   useEffect(() => { generation.current++; return () => { generation.current++; callback.current?.(false); }; }, [communityId, kind]);
   return <div className={styles.picker}>
-    <div className={styles.preview}>{value ? <StorageImage src={value} alt={kind === "community" ? "社区封面预览" : "资料封面预览"} /> : <span>添加一张封面，让内容更容易被发现</span>}</div>
+    <div className={styles.preview}>{value ? preview?.url === value
+      ? <img src={preview.source} alt="封面预览" />
+      : <StorageImage src={value} alt={kind === "community" ? "社区封面预览" : "资料封面预览"} /> : <span>添加一张封面，让内容更容易被发现</span>}</div>
     <Space wrap>
       <Button disabled={disabled || busy || (kind === "document" && !communityId)} loading={busy} onClick={() => input.current?.click()}>{value ? "更换封面" : "上传封面"}</Button>
-      {value && <Button type="text" disabled={disabled || busy} onClick={() => onChange?.("")}>移除封面</Button>}
+      {value && <Button type="text" disabled={disabled || busy} onClick={() => { setPreview(undefined); onChange?.(""); }}>移除封面</Button>}
       <span className={styles.hint}>建议 1200 × 600 · PNG / JPG / WebP / GIF / AVIF · 最大 5MB</span>
     </Space>
     <input ref={input} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={async event => {
@@ -29,7 +33,11 @@ export default function CoverPicker({ value = "", onChange, communityId, kind = 
       busyRef.current = true; setBusy(true); onBusyChange?.(true);
       try {
         const url = await s3.upload(file, communityId, kind + "-cover");
-        if (version === generation.current) { onChange?.(url); message.success("封面已上传，保存后生效"); }
+        if (version === generation.current) {
+          setPreview({ url, source: URL.createObjectURL(file) });
+          onChange?.(url);
+          message.success("封面已上传，保存后生效");
+        }
       } catch (error) { if (version === generation.current) message.error(error instanceof Error ? error.message : "封面上传失败"); }
       finally { busyRef.current = false; if (version === generation.current) { setBusy(false); callback.current?.(false); } }
     }} />

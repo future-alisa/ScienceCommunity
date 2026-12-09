@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, usePathname } from "next/navigation";
 import Link from "next/link";
 import { CommunityRouteParams } from "@/model/MyRouteParams";
+import { ApiError } from "@/services/ApiService";
 import CommunityService from "@/services/CommunityService";
 import { Channel } from "@/model/Channel";
 interface RootLayoutProps {
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
   const pathname = usePathname();
   const communityHome = `/community/${communityId}`;
   const isReading = pathname.startsWith(`${communityHome}/document/`) && !pathname.endsWith("/edit");
-  const [identity, setIdentity] = useState<{ id: string; name: string; failed?: boolean }>();
+  const [identity, setIdentity] = useState<{ id: string; name: string; failed?: boolean; unavailable?: boolean }>();
   const [identityRevision, setIdentityRevision] = useState(0);
   useEffect(() => {
     let active = true;
@@ -27,8 +28,9 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
       .then((community) => {
         if (active) setIdentity({ id: communityId, name: community.communityName });
       })
-      .catch(() => {
-        if (active) setIdentity({ id: communityId, name: "社区", failed: true });
+      .catch((error) => {
+        if (active) setIdentity({ id: communityId, name: "社区", failed: true,
+          unavailable: error instanceof ApiError && [403, 404].includes(error.status) });
       });
     return () => { active = false; };
   }, [communityId, identityRevision]);
@@ -41,7 +43,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
     return () => window.removeEventListener("channels-changed", changed);
   }, [communityId]);
   useEffect(() => {
-    if (isReading) return;
+    if (isReading || !currentIdentity || currentIdentity.failed) return;
     let active = true;
     setChannels([]);
     setChannelError(false);
@@ -49,7 +51,14 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
       .then((data) => { if (active) setChannels(data); })
       .catch(() => { if (active) setChannelError(true); });
     return () => { active = false; };
-  }, [communityId, channelRevision, isReading]);
+  }, [communityId, channelRevision, isReading, currentIdentity]);
+
+  if (!currentIdentity) return <main>正在加载社区…</main>;
+  if (currentIdentity.failed) return <main className={styles.readingPage}>
+    <p>{currentIdentity.unavailable ? "社区不存在或你没有访问权限" : "社区加载失败"}</p>
+    <button type="button" className={styles.retry} onClick={() => setIdentityRevision(value => value + 1)}>重试</button>
+    {" "}<Link href="/community">返回社区列表</Link>
+  </main>;
 
   if (isReading) return (
     <main className={styles.readingPage}>
@@ -70,7 +79,6 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
         <div className={styles.identity}>
           <span className={styles.identityLabel}>当前社区</span>
           <h2><Link href={communityHome}>{currentIdentity?.name || "正在加载社区…"}</Link></h2>
-          {currentIdentity?.failed && <button type="button" className={styles.retry} onClick={() => setIdentityRevision((value) => value + 1)}>名称加载失败，重试</button>}
         </div>
         <ul>
           <li>

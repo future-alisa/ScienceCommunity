@@ -48,6 +48,7 @@ public class UserServiceAuthenticationInterceptor implements HandlerInterceptor 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         UserContext.remove();
+        response.setHeader("Cache-Control", "no-store");
         String authorization = request.getHeader("Authorization");
         boolean write = requiresWriteMembership(request);
         // Proposal handlers check community membership and document permissions in the service.

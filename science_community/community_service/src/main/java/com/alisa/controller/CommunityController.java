@@ -57,6 +57,11 @@ public class CommunityController {
         return new Result<>(communityService.updateCover(id, body.get("url")));
     }
 
+    @PutMapping("/{id}/visibility")
+    public Result<Integer> updateVisibility(@PathVariable String id, @RequestBody java.util.Map<String, String> body) {
+        return new Result<>(communityService.updateVisibility(id, body.get("visibility")));
+    }
+
     @PutMapping("/{id}/tags")
     public Result<Integer> updateTags(@PathVariable String id, @RequestBody List<String> tags) {
         return new Result<>(communityService.updateTags(id, tags));

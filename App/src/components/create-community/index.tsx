@@ -4,6 +4,7 @@ import {
   Button,
   Form,
   Input,
+  Radio,
   message,
   Avatar,
   Tag,
@@ -15,7 +16,7 @@ import styles from "./create-community.module.css";
 import CommunityService from "@/services/CommunityService";
 import TagPicker from "@/components/tag-picker";
 import CoverPicker from "@/components/cover-picker";
-import { Community } from "@/model/Community";
+import { Community, communityVisibilityOptions } from "@/model/Community";
 import { IdUtils } from "@/util/IdUtil";
 import { useRouter } from "next/navigation";
 import MemberService from "@/services/MemberService";
@@ -77,6 +78,7 @@ const CreateCommunityForm = () => {
         communityDescription: values.description,
         communityUrl: "",
         communityImageUrl: values.image || "",
+        visibility: values.visibility,
         tags: values.tags ?? [],
       };
 
@@ -110,6 +112,7 @@ const CreateCommunityForm = () => {
 
         <Form
           form={form}
+          initialValues={{ visibility: "public" }}
           layout="vertical"
           onFinish={onFinish}
           disabled={submitting}
@@ -139,6 +142,11 @@ const CreateCommunityForm = () => {
           </Form.Item>
 
           {/* 社区标签 */}
+          <Form.Item name="visibility" label="社区可见性"
+            extra="公开社区可被发现，登录后可加入。私有社区仅成员可访问，由管理员添加成员。">
+            <Radio.Group options={communityVisibilityOptions} />
+          </Form.Item>
+
           <Form.Item name="tags" label="社区标签">
             <TagPicker kind="community" disabled={submitting} />
           </Form.Item>

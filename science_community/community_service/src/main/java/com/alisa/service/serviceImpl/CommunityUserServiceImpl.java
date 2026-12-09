@@ -26,6 +26,7 @@ public class CommunityUserServiceImpl implements CommunityUserService {
     @Override public int join(String communityId) {
         access.lock(communityId);
         if (access.membership(communityId) != null) return 0;
+        access.requirePublicJoin(communityId);
         var member = new CommunityUser();
         member.setCommunityUserId(UUIDTool.getUUID());
         member.setCommunityId(communityId);

@@ -1,8 +1,12 @@
 package com.alisa.service;
 
 import com.alisa.dto.CommunityUserFilter;
+import com.alisa.mapper.ChannelMapper;
+import com.alisa.mapper.CommunityMapper;
 import com.alisa.mapper.CommunityUserMapper;
+import com.alisa.mapper.DocumentMapper;
 import com.alisa.mapper.ManagementMapper;
+import com.alisa.model.Community;
 import com.alisa.model.CommunityUser;
 import com.alisa.model.UserContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +36,41 @@ public class CommunityAccessService {
         var filter = new CommunityUserFilter();
         filter.createCriteria().andUserIdEqualTo(userId());
         return members.selectByExample(filter);
+    }
+
+    @Autowired private CommunityMapper communities;
+    @Autowired private DocumentMapper documents;
+    @Autowired private ChannelMapper channels;
+
+    public boolean canReadDocument(String documentId) {
+        var document = documents.selectByPrimaryKey(documentId);
+        return document != null && canRead(document.getDocumentCommunityId());
+    }
+
+    public boolean canReadChannel(String channelId) {
+        var channel = channels.selectByPrimaryKey(channelId);
+        return channel != null && canRead(channel.getChannelCommunityId());
+    }
+
+    public boolean canRead(String communityId) {
+        var community = communities.selectByPrimaryKey(communityId);
+        return community != null && canRead(community);
+    }
+
+    public boolean canRead(Community community) {
+        return !"private".equals(community.getVisibility())
+            || (!optionalUserId().isBlank() && membership(community.getCommunityId()) != null);
+    }
+
+    public void requireReadable(String communityId) {
+        if (!canRead(communityId))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "社区不存在或你没有访问权限");
+    }
+
+    public void requirePublicJoin(String communityId) {
+        var community = communities.selectByPrimaryKey(communityId);
+        if (community == null || "private".equals(community.getVisibility()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "私有社区由管理员添加成员");
     }
 
     public CommunityUser membership(String communityId) {

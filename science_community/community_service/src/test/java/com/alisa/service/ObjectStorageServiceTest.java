@@ -1,5 +1,6 @@
 package com.alisa.service;
 
+import com.alisa.mapper.CommunityMapper;
 import com.alisa.mapper.DocumentMapper;
 import com.alisa.model.Document;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,6 +22,7 @@ class ObjectStorageServiceTest {
     private ObjectStorageService storage(CommunityAccessService access, MockEnvironment env) {
         when(access.optionalUserId()).thenReturn("member");
         var service = new ObjectStorageService(access, env);
+        ReflectionTestUtils.setField(service, "communities", mock(CommunityMapper.class));
         ReflectionTestUtils.setField(service, "documents", mock(DocumentMapper.class));
         return service;
     }
@@ -41,6 +43,9 @@ class ObjectStorageServiceTest {
         String attachment = prefix + "c".repeat(32) + ".pdf";
         String unpublished = prefix + "d".repeat(32) + ".pdf";
         var published = new Document();
+        String scope = "a".repeat(32);
+        published.setDocumentCommunityId(scope);
+        when(access.canRead(scope)).thenReturn(true);
         published.setDocumentThumbnailUrl(cover);
         published.setDocumentContent("""
             [{"type":"attachment","url":"%s"},{"type":"paragraph","children":[{"text":"%s"}]}]
@@ -52,6 +57,8 @@ class ObjectStorageServiceTest {
         assertTrue(signed.get(attachment).contains("X-Amz-Signature="));
         assertEquals(403, assertThrows(ResponseStatusException.class, () -> service.readUrl(unpublished)).getStatusCode().value());
         verify(access, never()).requireMember(anyString());
+        when(access.canRead(scope)).thenReturn(false);
+        assertEquals(403, assertThrows(ResponseStatusException.class, () -> service.readUrl(attachment)).getStatusCode().value());
     }
 
     @Test void batchSigningChecksEachCommunityOnceAndRejectsOversizedBatches() {

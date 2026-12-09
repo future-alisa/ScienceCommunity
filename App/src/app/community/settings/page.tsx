@@ -1,11 +1,12 @@
 "use client";
 import { Alert, Button, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, message } from "antd";
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import CommunityService from "@/services/CommunityService";
 import ChannelService from "@/services/ChannelService";
 import MemberService, { CommunityAccess, CommunityRole } from "@/services/MemberService";
-import { Community } from "@/model/Community";
+import { Community, CommunityVisibility, communityVisibilityOptions } from "@/model/Community";
 import { CommunityUserVo } from "@/model/CommunityUser";
 import { ChannelUserVo } from "@/model/ChannelUser";
 import { Channel } from "@/model/Channel";
@@ -94,6 +95,7 @@ function CommunityManagement() {
     } catch (error) { message.error(errorText(error)); return false; }
     finally { setBusy(false); }
   }
+  const selectedCommunity = communities.find(item => item.communityId === communityId);
   const canManage = (member: CommunityUserVo) => manager && member.role !== "owner" && (access?.role === "owner" || member.role !== "admin");
 
   return (
@@ -103,11 +105,30 @@ function CommunityManagement() {
         <Select aria-label="选择社区" placeholder="选择社区" style={{ width: 240 }} value={communityId || undefined}
           disabled={busy} onChange={(value) => { setChannelId(""); setCommunityId(value); }} options={communities.map((item) => ({ value: item.communityId, label: item.communityName }))} />
         <Button disabled={busy} onClick={() => setRevision((value) => value + 1)}>刷新</Button>
+        {selectedCommunity && <>
+          <Tag>{selectedCommunity.visibility === "private" ? "私有社区" : "公开社区"}</Tag>
+          <Link href={`/community/${encodeURIComponent(selectedCommunity.communityId)}`}>进入社区</Link>
+        </>}
         {access && <Tag>{roleLabels[access.role] || "未加入"}</Tag>}
       </Space>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       {!communityId && !loading ? <Empty description="还没有加入社区" /> : communityId && <Tabs destroyInactiveTabPane items={[
         ...(manager && communities.find(item => item.communityId === communityId) ? [{ key: "appearance", label: "社区封面", children: <CommunityCover key={`${communityId}-${revision}`} community={communities.find(item => item.communityId === communityId)!} onSaved={() => setRevision(value => value + 1)} /> }] : []),
+        ...(manager && selectedCommunity ? [{ key: "visibility", label: "社区可见性", children: <Space wrap>
+          <Select<CommunityVisibility>
+            aria-label="社区可见性"
+            value={selectedCommunity.visibility ?? "public"}
+            options={communityVisibilityOptions}
+            disabled={loading || busy}
+            onChange={(value) => {
+              void mutate(async () => {
+                await CommunityService.updateVisibility(communityId, value);
+                setCommunities(items => items.map(item => item.communityId === communityId ? { ...item, visibility: value } : item));
+              });
+            }}
+          />
+          <span>公开社区可被发现，登录后可加入。私有社区仅成员可访问，由管理员添加成员。</span>
+        </Space> }] : []),
         { key: "members", label: "社区成员", children: <>
           {manager && <Button type="primary" disabled={loading || busy} onClick={() => { form.resetFields(); setMemberModal(true); }}>添加成员</Button>}
           <Table<CommunityUserVo> rowKey="id" loading={loading} dataSource={members} scroll={{ x: 650 }} columns={[

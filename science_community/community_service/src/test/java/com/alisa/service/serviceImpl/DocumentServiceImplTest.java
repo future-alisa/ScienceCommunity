@@ -147,7 +147,8 @@ class DocumentServiceImplTest {
         when(documents.selectByExample(any())).thenReturn(List.of(published));
         assertSame(published, service.getById("existing"));
         assertEquals(List.of(published), service.getAllByComunityId("community", "category"));
-        verifyNoInteractions(access);
+        verify(access, times(2)).requireReadable("community");
+        verifyNoMoreInteractions(access);
     }
     @Test void guestCannotEditOrDeletePublishedDocuments() {
         when(documents.selectByPrimaryKey("existing")).thenReturn(document("existing"));

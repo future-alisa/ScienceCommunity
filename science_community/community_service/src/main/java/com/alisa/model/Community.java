@@ -15,6 +15,16 @@ public class Community {
 
     private String communityImageUrl;
 
+    private String visibility;
+
+    public String getVisibility() {
+        return visibility;
+    }
+
+    public void setVisibility(String visibility) {
+        this.visibility = visibility;
+    }
+
     public String getCommunityId() {
         return communityId;
     }

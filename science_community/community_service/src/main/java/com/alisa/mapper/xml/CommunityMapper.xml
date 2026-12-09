@@ -6,6 +6,7 @@
     <result column="community_name" jdbcType="VARCHAR" property="communityName" />
     <result column="community_description" jdbcType="VARCHAR" property="communityDescription" />
     <result column="community_url" jdbcType="VARCHAR" property="communityUrl" />
+    <result column="visibility" property="visibility" />
     <result column="community_image_url" jdbcType="VARCHAR" property="communityImageUrl" />
   </resultMap>
   <resultMap id="CommunityVoResultMap" type="com.alisa.vo.CommunityVo">
@@ -13,6 +14,7 @@
     <result column="community_name" jdbcType="VARCHAR" property="communityName" />
     <result column="community_description" jdbcType="VARCHAR" property="communityDescription" />
     <result column="community_url" jdbcType="VARCHAR" property="communityUrl" />
+    <result column="visibility" property="visibility" />
     <result column="community_image_url" jdbcType="VARCHAR" property="communityImageUrl" />
     <result column="tag_name" jdbcType="VARCHAR" property="communityTag" />
   </resultMap>
@@ -76,7 +78,7 @@
     </where>
   </sql>
   <sql id="Base_Column_List">
-    community_id, community_name, community_description, community_url, community_image_url
+    community_id, community_name, community_description, community_url, community_image_url, visibility
   </sql>
   <select id="selectByExample" parameterType="com.alisa.dto.CommunityFilter" resultMap="BaseResultMap">
     select
@@ -110,9 +112,9 @@
   </delete>
   <insert id="insert" parameterType="com.alisa.model.Community">
     insert into tb_community (community_id, community_name, community_description, 
-      community_url, community_image_url)
+      community_url, community_image_url, visibility)
     values (#{communityId,jdbcType=CHAR}, #{communityName,jdbcType=VARCHAR}, #{communityDescription,jdbcType=VARCHAR}, 
-      #{communityUrl,jdbcType=VARCHAR}, #{communityImageUrl,jdbcType=VARCHAR})
+      #{communityUrl,jdbcType=VARCHAR}, #{communityImageUrl,jdbcType=VARCHAR}, coalesce(#{visibility,jdbcType=VARCHAR}, 'public'))
   </insert>
   <insert id="insertSelective" parameterType="com.alisa.model.Community">
     insert into tb_community
@@ -235,6 +237,13 @@
       #{id}
     </foreach>
   </delete>
+  <select id="selectPublic" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" />
+    from tb_community where visibility = 'public'
+  </select>
+  <update id="updateVisibility">
+    update tb_community set visibility = #{visibility} where community_id = #{id}
+  </update>
   <select id="selectCommunityWithTag" resultMap="CommunityVoResultMap">
     SELECT 
         c.community_id, 
@@ -242,11 +251,13 @@
         c.community_description, 
         c.community_url, 
         c.community_image_url,
+        c.visibility,
         t.tag_name
     FROM tb_community c
     LEFT JOIN tb_tag_community tc ON c.community_id = tc.community_id
     LEFT JOIN tb_tag t ON tc.tag_id = t.tag_id
     <where>
+        c.visibility = 'public'
         <if test="tagName != null and tagName != ''">
             AND t.tag_name = #{tagName}
         </if>
@@ -258,7 +269,8 @@
       tbc.community_name, 
       tbc.community_description, 
       tbc.community_url, 
-      tbc.community_image_url
+      tbc.community_image_url,
+      tbc.visibility
     from tb_community tbc
     INNER JOIN tb_community_user tbcu ON tbc.community_id = tbcu.community_id
     and tbcu.user_id = #{userId}

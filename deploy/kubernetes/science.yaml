@@ -43,7 +43,7 @@ spec:
       - name: science-registry
       containers:
       - name: community
-        image: registry.kind.internal:5000/science-community@sha256:54f1c290a001bc9e07b792bca0b277a1bbb8a652bfc1ca05d859f2860cf5bbe5
+        image: registry.kind.internal:5000/science-community@sha256:9f7837282750d32f40bfd6a6e22240fe9b5d2c7ee09f7d21543e826abf80de2e
         ports:
         - name: http
           containerPort: 9091
@@ -185,7 +185,7 @@ spec:
       - name: science-registry
       containers:
       - name: web
-        image: registry.kind.internal:5000/science-web@sha256:312ffb92261781b781b0e19002b81f8ffb33897db5cb19fc9fa9aba672a6f203
+        image: registry.kind.internal:5000/science-web@sha256:304c9c6c80fdfe72495529ee3d72106ea5274350ef223b418bc83c1d42168b5e
         ports:
         - name: http
           containerPort: 3000
