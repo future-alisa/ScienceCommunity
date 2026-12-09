@@ -9,7 +9,7 @@ binaryData:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: science-web-visibility-34ade122
+  name: science-web-visibility-34ade122-r2
   namespace: science-community
   annotations:
     science-community/source-revision: 34ade122bd8b34b48b4a4480e3737ca801c3e97f
@@ -121,6 +121,7 @@ spec:
         - --cache=false
         - --compressed-caching=false
         - --push-retry=3
+        - --skip-tls-verify-registry=registry.kind.internal:5000
         volumeMounts:
         - name: workspace
           mountPath: /workspace
@@ -155,7 +156,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: science-community-visibility-34ade122
+  name: science-community-visibility-34ade122-r2
   namespace: science-community
   annotations:
     science-community/source-revision: 34ade122bd8b34b48b4a4480e3737ca801c3e97f
@@ -218,6 +219,7 @@ spec:
         - --cache=false
         - --compressed-caching=false
         - --push-retry=3
+        - --skip-tls-verify-registry=registry.kind.internal:5000
         volumeMounts:
         - name: workspace
           mountPath: /workspace
